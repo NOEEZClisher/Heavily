@@ -1,0 +1,20 @@
+{
+  "name": "Output channel repair and specificity",
+  "metric": "accuracy", "direction": "max", "unit": "panel",
+  "seeds": [3, 7, 13, 17, 23, 31, 43, 53, 61, 67, 73, 79],
+  "analysisSeed": 101, "minEffect": 0.01,
+  "guardrails": {"preserved": {"direction": "max", "maxDrop": 0}},
+  "candidates": [
+    {"id":"repair", "edits":[{"op":"set","tensor":"2.weight","index":[11,11],"value":1}]},
+    {"id":"control", "edits":[{"op":"set","tensor":"2.weight","index":[10,10],"value":-1}]},
+    {"id":"both", "edits":[{"op":"set","tensor":"2.weight","index":[11,11],"value":1},
+                             {"op":"set","tensor":"2.weight","index":[10,10],"value":-1}]},
+    {"id":"drop_block", "edits":[{"op":"zero","tensor":"2.weight","head":{"axis":1,"count":4,"index":2}}]},
+    {"id":"drop_axis", "edits":[{"op":"project_out","tensor":"2.weight","axis":1,"basis":[[0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0]]}]},
+    {"id":"random_axis", "edits":[{"op":"project_out","tensor":"2.weight","axis":1,"randomRank":1,"seed":73}]}
+  ],
+  "contrasts": {
+    "interaction": {"both":1,"repair":-1,"control":-1,"base":1},
+    "axis_vs_random": {"drop_axis":1,"random_axis":-1}
+  }
+}

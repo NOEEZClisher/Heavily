@@ -1,0 +1,5 @@
+[
+  {"id":"repair","tensor":"2.weight","index":[11,11],"value":1},
+  {"id":"control","tensor":"2.weight","index":[10,10],"value":-1},
+  {"id":"bias","tensor":"2.bias","index":[11],"value":100}
+]

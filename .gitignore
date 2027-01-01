@@ -1,0 +1,27 @@
+node_modules/
+.venv/
+.env
+.env.*
+!.env.example
+.heavily/
+__pycache__/
+*.pyc
+.aws/
+.codex/
+.agents/
+*.pem
+*.key
+
+# Local runs, datasets and model artifacts
+/runs/
+/data/
+/checkpoints/
+/text-states/
+/study-model/
+/two-layer/
+*.safetensors
+*.safetensors.index.json
+*.gguf
+*.pt
+*.pth
+*.ckpt

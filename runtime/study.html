@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';script-src 'unsafe-inline';base-uri 'none'">
+<title>Heavily · Study report</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f7f4;color:#182827;font:15px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main,nav{width:min(1240px,94%);margin:auto}header{background:#122d2a;color:#e4f3e9}nav,.line{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+nav{padding:17px 0;font:13px monospace;letter-spacing:.04em}nav b{font:700 18px system-ui;letter-spacing:-.04em}nav b::before{content:"";display:inline-block;width:22px;height:14px;background:repeating-linear-gradient(90deg,#94e8b6 0 4px,transparent 4px 7px);margin-right:9px;transform:skew(-18deg)}
+main{padding:32px 0 64px}h1{font-size:clamp(26px,3vw,38px);letter-spacing:-.04em;line-height:1.15;margin:8px 0 18px}h2{font-size:19px;margin:0;letter-spacing:-.02em}
+p,small{color:#526562}p{margin:6px 0 14px}small,.tag{font-size:12px}.tag,th{letter-spacing:.05em;text-transform:uppercase;font-weight:650;color:#405854}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:24px}.cards div,section{background:white;border:1px solid #dee5df;border-radius:10px}
+.cards div{padding:14px 20px}.cards strong{font-size:23px;display:block;overflow-wrap:anywhere;color:#134f45}
+section{padding:21px;margin-top:16px}.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;white-space:nowrap;text-align:right;font-size:14px}
+th{font-size:11px}td,th{border-bottom:1px solid #e9eeeb;padding:11px 9px}td:first-child,th:first-child{text-align:left}tr:last-child td{border-bottom:none}
+button{color:#125a4c;background:none;border:none;font:inherit;font-weight:650;cursor:pointer;padding:4px 0;text-align:left}
+tr.on{background:#eaf5f0}#effects tbody tr:hover{background:#f1f7f3;cursor:pointer}.good{color:#04785a}.bad{color:#b24323}
+.axis{position:relative;min-width:220px;height:26px;background:repeating-linear-gradient(90deg,#e5e9e5 0 1px,transparent 1px 25%)}
+.axis::before{position:absolute;left:50%;height:100%;top:0;content:"";border-left:1px solid #80948c}
+.bar,.dot{position:absolute;top:11px;height:4px;background:currentColor;border-radius:4px}.dot{top:8px;width:10px;height:10px;transform:translateX(-50%);border-radius:50%;border:1px solid white}
+#scale span{display:inline-block;width:33%;text-align:center}#scale span:first-child{text-align:left}#scale span:last-child{text-align:right}
+select{font:inherit;border:1px solid #99afa6;border-radius:5px;background:white;padding:4px 8px}code,pre{font:13px/1.5 monospace}pre{white-space:pre-wrap;overflow-wrap:anywhere}
+details{margin-top:12px}summary{cursor:pointer;font-weight:600;color:#21463d}#note{font-size:13px}.hint{color:#844d09;background:#fff7dd;border-radius:6px;padding:8px 12px}
+@media(max-width:760px){.cards{grid-template-columns:1fr 1fr;gap:8px}.cards div,section{padding:12px}.cards strong{font-size:18px}main{padding-top:16px}}
+</style></head>
+<body><header><nav><b>Heavily</b><span>WEIGHT INTERVENTIONS &nbsp; / &nbsp; PAIRED STUDY</span><span id="hash"></span></nav></header>
+<main><div class="tag" id="subtitle"></div><h1 id="title"></h1><div class="cards" id="cards"></div>
+<section><div class="line"><h2>Effects against controls</h2><span class="tag">95% paired bootstrap interval</span></div>
+<p>Positive gains favor the intervention. Select a contrast to inspect its individual results.</p>
+<div id="caveat"></div><div class="scroll"><table id="effects"><thead><tr><th>Contrast</th><th>Gain</th><th id="scale"></th><th>Interval</th><th>Holm p</th><th>Wins</th><th>Result</th></tr></thead><tbody></tbody></table></div>
+</section>
+<section><div class="line"><h2 id="selected"></h2><select aria-label="Sort paired units" id="sort"><option value="worst">Worst first</option><option value="best">Best first</option><option value="plan">Plan order</option></select></div>
+<p id="formula"></p><div id="note"></div><div class="scroll"><table id="units"></table></div>
+<details id="itemPanel"><summary>Largest item regressions</summary><div class="scroll"><table id="items"></table></div></details>
+<details><summary>Intervention sizes and guardrail failures</summary><pre id="details"></pre></details></section>
+<section><h2>Mean scores across units</h2><div class="scroll"><table id="metrics"></table></div></section>
+<section><h2>How to read this study</h2><p id="methods"></p><p>Interpret effects within this model and evaluation population. Matched changes test sensitivity to the specified intervention. Interactions use the coefficients shown above. The reported intervals are marginal. Guardrails apply separately to every paired unit.</p>
+<details><summary>Study plan and execution</summary><pre id="config"></pre></details></section>
+</main>
+<script id="data" type="application/json">/*STUDY_DATA*/</script>
+<script>
+const $=id=>document.getElementById(id), {plan,report,units}=JSON.parse($("data").textContent),s=report.summary
+const fmt=n=>n==null?"—":Number(n.toPrecision(5)).toString(), signed=n=>(n>0?"+":"")+fmt(n)
+const color=n=>n>0?"good":n<0?"bad":""
+const order=plan.candidates.map(c=>c.id).concat(Object.keys(plan.contrasts||{}))
+const limit=Math.max(1e-12,...order.flatMap(k=>[s.contrasts[k].mean,...(s.contrasts[k].interval||[])]).map(Math.abs))*1.08
+const pos=n=>50+50*n/limit
+function cell(row,txt,cls=""){const el=row.insertCell();el.textContent=txt;el.className=cls;return el}
+function table(id,head,rows){const obj=$(id);obj.replaceChildren();const h=obj.createTHead().insertRow();head.forEach(x=>{const th=document.createElement("th");th.textContent=x;h.append(th)});const b=obj.createTBody();rows.forEach(values=>{const r=b.insertRow();values.forEach(v=>cell(r,v))})}
+$("title").textContent=report.name
+$("subtitle").textContent="Study report  /  "+plan.unit+" as the unit of analysis"
+$("hash").textContent=report.fingerprint.slice(0,16)
+const original=s.means.base[s.metric]
+for(const [key,value] of [["Primary metric",s.metric],["Original mean",fmt(original)],["Paired units",s.units],["Interventions",plan.candidates.length]]){
+ const box=document.createElement("div");const x=document.createElement("span");x.className="tag";x.textContent=key
+ const y=document.createElement("strong");y.textContent=value;box.append(x,y);$("cards").append(box)}
+if(s.units<6){$("caveat").className="hint";$("caveat").textContent="Fewer than six units. Treat the results as descriptive."}
+for(const label of ["−"+fmt(limit),"0","+"+fmt(limit)]){const mark=document.createElement("span");mark.textContent=label;$("scale").append(mark)}
+let current=order[0]
+function select(key){
+ current=key
+ const a=s.contrasts[key], terms=Object.entries(a.terms)
+ $("selected").textContent=key
+ for(const r of $("effects").tBodies[0].rows)r.classList.toggle("on",r.dataset.key===key)
+ $("formula").textContent=terms.map(([k,v])=>signed(v)+" × "+k).join("  ")+"  ·  "+s.direction+"imize "+s.metric
+ $("note").textContent=s.items? a.items.better+" improved items  /  "+a.items.worse+" worse  /  "+a.items.tied+" unchanged":""
+ const rows=units.map((u,i)=>[u.seed,...terms.map(([k])=>fmt(u.results[k].metrics[s.metric])),a.gains[i],u.hardware.device])
+ if($("sort").value!=="plan")rows.sort((x,y)=>(x.at(-2)-y.at(-2))*($("sort").value==="worst"?1:-1))
+ table("units",["Seed",...terms.map(t=>t[0]),"Gain","Device"],rows.map(r=>[...r.slice(0,-2),signed(r.at(-2)),r.at(-1)]))
+ $("itemPanel").hidden=!s.items
+ if(s.items){
+   const items=[]
+   for(const u of units)for(const id of Object.keys(u.results.base.items)){
+    const vals=terms.map(([k])=>u.results[k].items[id])
+    const delta=vals.reduce((a,v,i)=>a+v*terms[i][1],0)*(s.direction==="min"?-1:1)
+    if(delta<0) items.push([u.seed,id,...vals.map(fmt),delta])
+   }
+   table("items",["Seed","Item",...terms.map(t=>t[0]),"Gain"],items.sort((a,b)=>a.at(-1)-b.at(-1)).slice(0,50).map(r=>[...r.slice(0,-1),signed(r.at(-1))]))
+ }
+ $("details").textContent=JSON.stringify({guardFailures:a.guardFailures,firstUnitEdits:Object.fromEntries(terms.map(([k])=>[k,units[0].audit[k]]))},null,2)
+}
+for(const key of order){
+ const a=s.contrasts[key], r=$("effects").tBodies[0].insertRow(), c=color(a.mean)
+ r.dataset.key=key;r.onclick=()=>select(key)
+ const btn=document.createElement("button");btn.textContent=key;cell(r,"").append(btn)
+ cell(r,signed(a.mean),c);const axis=document.createElement("div");axis.className="axis "+c;cell(r,"").append(axis)
+ if(a.interval){const [l,h]=a.interval;const bar=document.createElement("span");bar.className="bar";bar.style.left=pos(l)+"%";bar.style.width=(pos(h)-pos(l))+"%";axis.append(bar)}
+ const dot=document.createElement("span");dot.className="dot";dot.style.left=pos(a.mean)+"%";axis.append(dot)
+ cell(r,a.interval?a.interval.map(signed).join(" to "):"—");cell(r,fmt(a.pHolm));cell(r,a.wins+"/"+s.units);cell(r,a.decision,a.decision==="positive"?"good":["guard failed","negative"].includes(a.decision)?"bad":"")
+}
+const metrics=Object.keys(s.means.base)
+table("metrics",["Candidate",...metrics],["base",...plan.candidates.map(c=>c.id)].map(k=>[k,...metrics.map(n=>fmt(s.means[k][n]))]))
+$("config").textContent=JSON.stringify({fingerprint:report.fingerprint,plan,execution:units.map(({seed,hardware,seconds,peakAllocated})=>({seed,hardware,seconds,peakAllocated}))},null,2)
+$("methods").textContent="Each "+plan.unit+" has equal weight. The paired bootstrap uses 20,000 draws. Two-sided sign flips use exact enumeration up to 16 nonzero differences and 20,000 random draws above that. Holm adjustment covers all "+order.length+" contrasts. Inference assumes independent units and sign symmetry under the null. Minimum effect = "+fmt(plan.minEffect||0)+"."
+$("sort").onchange=()=>select(current);select(current)
+</script></body></html>

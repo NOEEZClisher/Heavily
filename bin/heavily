@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Start a private OpenAI-compatible endpoint for one CLI run.
+set -euo pipefail
+root=$(dirname "$(dirname "$(readlink -f "$0")")")
+command=(agent)
+if [[ ${1:-} == latent && ${2:-} == local ]]; then
+  command=(latent agent)
+  shift
+elif [[ ${1:-} != local ]]; then
+  exec node "$root/src/cli.ts" "$@"
+fi
+shift
+for arg in "$@"; do
+  case "$arg" in
+    -h|--help) exec node "$root/src/cli.ts" "${command[@]}" "$arg" ;;
+    -v|--version) exec node "$root/src/cli.ts" "$arg" ;;
+  esac
+done
+assets="${XDG_DATA_HOME:-$HOME/.local/share}/heavily/local"
+server="$assets/llama-b13747/llama-server"
+model="$assets/Qwen3.5-2B-Q4_K_M.gguf"
+if [[ ! -x "$server" || ! -f "$model" ]]; then
+  echo 'Local model unavailable. Run npm run setup:local in the source directory first.' >&2
+  exit 1
+fi
+
+port=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])')
+key=$(python3 -c 'import secrets; print(secrets.token_hex(32))')
+url="http://127.0.0.1:$port"
+echo 'Qwen3.5-2B  ·  Starting local inference'
+LLAMA_API_KEY="$key" "$server" --offline --host 127.0.0.1 --port "$port" --no-webui \
+  -m "$model" -a qwen3.5-2b -c 12288 -t 8 -np 1 --reasoning off --temp 0.1 --seed 42 -lv 2 &
+pid=$!
+trap 'kill "$pid" 2>/dev/null || true; wait "$pid" || true' EXIT
+trap 'exit 130' INT TERM
+for i in {1..120}; do
+  kill -0 "$pid" 2>/dev/null || exit 1
+  if curl --noproxy '*' -fs --max-time 1 "$url/health" > /dev/null; then
+    HEAVILY_DIRECT_JS=1 HEAVILY_MODEL=qwen3.5-2b HEAVILY_BASE_URL="$url/v1" HEAVILY_API_KEY="$key" node "$root/src/cli.ts" "${command[@]}" "$@"
+    exit 0
+  fi
+  sleep 0.25
+done
+echo 'Could not start local inference.' >&2
+exit 1

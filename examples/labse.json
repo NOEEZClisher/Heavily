@@ -1,0 +1,10 @@
+{
+  "name":"LaBSE · Final attention head contributions",
+  "unit":"panel","metric":"margin","direction":"max",
+  "seeds":[0,1,2,3,4,5,6,7,8,9,10,11],
+  "minEffect":0.001,
+  "contrasts":{
+    "head0_vs_1":{"head0":1,"head1":-1},
+    "interaction":{"both":1,"head0":-1,"head1":-1,"base":1}
+  }
+}
